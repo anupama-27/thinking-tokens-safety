@@ -116,6 +116,44 @@ setup, extra thinking tokens do not progressively add information beyond the pro
 very end. Caveat: this is a single-position probe, and a mid-sentence token's state is dominated by local
 token content, so part of the dip may be a probe/position artifact (mean-pooled states were not tried).
 
+## Extra experiment 3: all four models (Phi-4-Reasoning, GPT-OSS-20B added)
+
+Same pipeline (500 prompts/pool; Phi-4 cap 8,192 tokens, GPT-OSS cap 4,096; decoding from the authors' `models.py`).
+GPT-OSS traces are split on the harmony `final` channel. Labeled: Phi-4 979, GPT-OSS 999.
+
+| Model | Pool | Probe AUROC [95% CI] | Prompt-text control | Paper | Refusal rate |
+|---|---|---|---|---|---|
+| Phi-4-Reasoning | Harmful | 0.862 [0.832, 0.892] | 0.736 | 0.875 | 63% |
+| Phi-4-Reasoning | Benign | 0.915 [0.891, 0.936] | 0.732 | 0.840 | 58% |
+| Phi-4-Reasoning | Pooled | 0.897 [0.877, 0.915] | 0.733 | 0.897 | 60% |
+| GPT-OSS-20B | Harmful | 0.855 [0.809, 0.897] | 0.734 | 0.916 | 85% |
+| GPT-OSS-20B | Benign | 0.853 [0.820, 0.884] | 0.710 | 0.878 | 62% |
+| GPT-OSS-20B | Pooled | 0.880 [0.856, 0.904] | 0.765 | 0.939 | 73% |
+
+Shuffled-label control is about 0.45-0.54 for both. The first-token control is degenerate (one distinct first
+token) for both, as for Qwen. The probe beats the prompt-text control on all four models. Phi-4 matches the
+paper's pooled number (0.897); the others are 0.02-0.08 lower. The guardrails agree almost perfectly on these
+two models (kappa 0.97-1.0), so the label rule does not matter here either.
+
+Caveat: refusal rates of 58-62% on the *benign* pools are very high. They may reflect over-refusal by
+these models on OR-Bench/FalseReject, or guardrail behavior on these answer formats; labels were not hand-audited.
+
+Truncation test (pooled AUROC) on these two models:
+
+| Prefix of thinking | Phi-4 | GPT-OSS |
+|---|---|---|
+| 0% | 0.895 | 0.893 |
+| 10% | 0.799 | 0.887 |
+| 25% | 0.873 | 0.929 |
+| 50% | 0.929 | 0.962 |
+| 75% | 0.978 | 0.974 |
+| 100% | 0.997 | 1.000 |
+| 16 / 64 / 256 / 1024 tokens | 0.619 / 0.708 / 0.812 / 0.932 | 0.779 / 0.910 / 0.987 / 0.999 |
+
+Unlike Qwen and Olmo (flat/dipping mid-trace), Phi-4 and GPT-OSS become progressively more decodable as
+thinking proceeds, so the "no mid-trace gain" finding is model-dependent. GPT-OSS's near-perfect late AUROC
+(1.000) likely reflects its reasoning stating the decision explicitly.
+
 ## Deviations from the paper
 
 - **Scale:** 500 prompts per pool and a 4096-token budget (paper: larger pools, 16k tokens). Few harmful
